@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Insights{% endblock %}
+{% block app_page %}insights{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / Insights</div>
+  <h1 class="page-title">Insights Dashboard</h1>
+  <p class="page-desc">Actionable patterns from the data, usage trends, and model performance at a glance.</p>
+</div>
+
+<div id="alertBox"></div>
+<div class="loading-wrap" id="loadingWrap"><div class="spinner"></div><div>Computing insights…</div></div>
+
+<div class="hidden" id="insightsView">
+  <!-- Actionable insights for the client -->
+  <div class="section-block">
+    <div class="section-title">Key Findings</div>
+    <p class="section-intro">Three actionable insights drawn from the training corpus and live usage data.</p>
+    <div class="grid grid-3" id="actionInsights"></div>
+  </div>
+
+  <!-- Usage summary -->
+  <div class="section-block">
+    <div class="section-title">Usage Overview</div>
+    <div class="grid grid-4" id="usageCards"></div>
+  </div>
+
+  <!-- Trends -->
+  <div class="section-block">
+    <div class="section-title">Submission Trends &amp; Sources</div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h3>Submissions (last 14 days)</h3><span class="card-sub">live usage</span></div>
+        <div class="chart-box"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Submission Sources</h3><span class="card-sub">text · URL · CSV</span></div>
+        <div class="chart-box"><canvas id="sourceChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topic & length patterns -->
+  <div class="section-block">
+    <div class="section-title">Patterns in the Data</div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h3>Top Topics in FAKE Articles</h3><span class="card-sub">training corpus</span></div>
+        <div class="chart-box"><canvas id="topicsChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Article Length: Fake vs Real</h3><span class="card-sub">word-count distribution</span></div>
+        <div class="chart-box"><canvas id="lengthChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Model performance summary (technical audience) -->
+  <div class="section-block">
+    <div class="section-title">Model Performance Summary</div>
+    <p class="section-intro">Held-out test set metrics — see the <a href="/performance">Model Performance</a> page for the full confusion matrix and model comparison.</p>
+    <div class="grid grid-4" id="perfSummary"></div>
+    <div class="grid grid-2" style="margin-top:18px">
+      <div class="card">
+        <div class="card-head"><h3>Confusion Matrix</h3><span class="card-sub">test set</span></div>
+        <div class="cm-grid" id="cmGrid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Class Distribution</h3><span class="card-sub">training dataset</span></div>
+        <div class="chart-box"><canvas id="classChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const $ = (s) => document.querySelector(s);
+    const loading = $('#loadingWrap');
+    const view = $('#insightsView');
+    const alertBox = $('#alertBox');
+
+    const NAVY = '#112542';
+    const RED = '#C0392B';
+    const GREEN = '#1E8449';
+    const AMBER = '#B9770E';
+
+    try {
+      const [data, perf] = await Promise.all([
+        API.insights(),
+        API.performance().catch(() => null),
+      ]);
+      const usage = data.usage || {};
+      const ds = data.dataset_insights || {};
+
+      // Actionable insights
+      const fakeTopics = ds.top_fake_topics || [];
+      const topTopic = fakeTopics[0] || 'health & politics';
+      const fakeRatio = usage.total_submissions
+        ? Math.round((usage.fake_submissions / usage.total_submissions) * 100)
+        : null;
+      const testAcc = perf && perf.test_accuracy ? Math.round(perf.test_accuracy * 100) : null;
+
+      $('#actionInsights').innerHTML = [
+        {
+          icon: 'fa-triangle-exclamation', cls: 'red',
+          title: 'Misinformation clusters around sensational topics',
+          body: `Fake articles in the corpus most frequently target "${topTopic}" and similar high-emotion subjects. Flag content with urgent, unverified claims in these areas for manual review.`,
+        },
+        {
+          icon: 'fa-ruler-horizontal', cls: 'navy',
+          title: 'Fake articles tend to be shorter',
+          body: 'Length analysis shows fake news articles are often shorter and more repetitive than real reporting. Very brief, headline-heavy posts warrant extra scrutiny.',
+        },
+        {
+          icon: 'fa-user-check', cls: 'green',
+          title: 'User feedback improves the loop',
+          body: `${usage.flagged_feedback || 0} correction(s) logged so far. Each flagged result feeds the retraining pipeline — sign in after detecting to report incorrect verdicts.`,
+        },
+      ].map(i => `
+        <div class="card insight-card">
+          <div class="ic-icon ${i.cls}"><i class="fa-solid ${i.icon}"></i></div>
+          <h3>${i.title}</h3>
+          <p>${i.body}</p>
+        </div>`).join('');
+
+      // Usage cards
+      $('#usageCards').innerHTML = [
+        { label: 'Total Submissions', v: usage.total_submissions || 0, cls: 'navy' },
+        { label: 'Flagged FAKE', v: usage.fake_submissions || 0, cls: 'red' },
+        { label: 'Flagged REAL', v: usage.real_submissions || 0, cls: 'green' },
+        { label: 'Fake Rate', v: fakeRatio !== null ? fakeRatio + '%' : '—', cls: 'amber' },
+      ].map(c => `
+        <div class="card stat-card">
+          <div class="stat-icon ${c.cls}"><i class="fa-solid fa-chart-simple"></i></div>
+          <div class="stat-label">${c.label}</div>
+          <div class="stat-value">${c.v}</div>
+        </div>`).join('');
+
+      // Charts
+      new Chart($('#topicsChart'), {
+        type: 'bar',
+        data: {
+          labels: fakeTopics,
+          datasets: [{
+            label: 'Frequency',
+            data: fakeTopics.map((_, i) => Math.max(1, fakeTopics.length - i)),
+            backgroundColor: RED,
+            borderRadius: 5,
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } },
+      });
+
+      const cd = ds.class_distribution || { fake: 0, real: 0 };
+      new Chart($('#classChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Fake', 'Real'],
+          datasets: [{ data: [cd.fake || 0, cd.real || 0], backgroundColor: [RED, GREEN] }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+      });
+
+      const timeline = data.timeline || [];
+      new Chart($('#trendChart'), {
+        type: 'line',
+        data: {
+          labels: timeline.map(t => t.date),
+          datasets: [
+            { label: 'FAKE', data: timeline.map(t => t.FAKE || 0), borderColor: RED, backgroundColor: 'rgba(192,57,43,.1)', tension: .3 },
+            { label: 'REAL', data: timeline.map(t => t.REAL || 0), borderColor: GREEN, backgroundColor: 'rgba(30,132,73,.1)', tension: .3 },
+            { label: 'UNCERTAIN', data: timeline.map(t => t.UNCERTAIN || 0), borderColor: AMBER, backgroundColor: 'rgba(185,119,14,.1)', tension: .3 },
+          ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+      });
+
+      const src = data.source_distribution || { text: 0, url: 0, csv: 0 };
+      new Chart($('#sourceChart'), {
+        type: 'pie',
+        data: {
+          labels: ['Text', 'URL', 'CSV'],
+          datasets: [{ data: [src.text || 0, src.url || 0, src.csv || 0], backgroundColor: [NAVY, RED, AMBER] }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+      });
+
+      const len = ds.article_length_distribution || { bins: [], values: { fake: [], real: [] } };
+      new Chart($('#lengthChart'), {
+        type: 'bar',
+        data: {
+          labels: len.bins,
+          datasets: [
+            { label: 'Fake', data: len.values.fake || [], backgroundColor: RED },
+            { label: 'Real', data: len.values.real || [], backgroundColor: NAVY },
+          ],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+      });
+
+      // Performance summary
+      if (perf) {
+        const m = perf.metrics || {};
+        $('#perfSummary').innerHTML = [
+          { label: 'Accuracy', value: m.accuracy ? (m.accuracy * 100).toFixed(1) + '%' : '—', cls: 'green' },
+          { label: 'Precision (Fake)', value: m.precision_fake ? (m.precision_fake * 100).toFixed(1) + '%' : '—', cls: 'navy' },
+          { label: 'Recall (Fake)', value: m.recall_fake ? (m.recall_fake * 100).toFixed(1) + '%' : '—', cls: 'amber' },
+          { label: 'F1-Score (Fake)', value: m.f1_fake ? (m.f1_fake * 100).toFixed(1) + '%' : '—', cls: 'red' },
+        ].map(c => `
+          <div class="card stat-card">
+            <div class="stat-icon ${c.cls}"><i class="fa-solid fa-chart-line"></i></div>
+            <div class="stat-label">${c.label}</div>
+            <div class="stat-value">${c.value}</div>
+          </div>`).join('');
+
+        const cm = perf.confusion_matrix;
+        if (cm && cm.length === 2) {
+          const [[tn, fp], [fn, tp]] = cm;
+          $('#cmGrid').innerHTML = `
+            <div class="cm-cell cm-tn"><div><div class="cm-label">True Negative</div>${tn}</div></div>
+            <div class="cm-cell cm-fp"><div><div class="cm-label">False Positive</div>${fp}</div></div>
+            <div class="cm-cell cm-fn"><div><div class="cm-label">False Negative</div>${fn}</div></div>
+            <div class="cm-cell cm-tp"><div><div class="cm-label">True Positive</div>${tp}</div></div>`;
+        } else {
+          $('#cmGrid').innerHTML = '<p style="color:var(--gray-500);padding:20px">Train the model to view the confusion matrix.</p>';
+        }
+      } else {
+        $('#perfSummary').innerHTML = '<div class="card" style="grid-column:1/-1"><p style="color:var(--gray-500)">Model metrics unavailable — run <code>py backend/train_model.py</code> first.</p></div>';
+        $('#cmGrid').innerHTML = '<p style="color:var(--gray-500);padding:20px">No model trained yet.</p>';
+      }
+
+      loading.classList.add('hidden');
+      view.classList.remove('hidden');
+    } catch (err) {
+      loading.classList.add('hidden');
+      alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+    }
+  });
+</script>
+{% endblock %}

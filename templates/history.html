@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block app_page %}history{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / History</div>
+  <h1 class="page-title">My Submissions</h1>
+  <p class="page-desc">Every article you've analyzed, pulled from the database.</p>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar">
+  <select id="filterVerdict">
+    <option value="">All verdicts</option>
+    <option value="REAL">REAL</option>
+    <option value="FAKE">FAKE</option>
+    <option value="UNCERTAIN">UNCERTAIN</option>
+  </select>
+  <select id="filterSource">
+    <option value="">All sources</option>
+    <option value="text">Text</option>
+    <option value="url">URL</option>
+    <option value="csv">CSV</option>
+  </select>
+  <input type="text" id="searchInput" placeholder="Search title / keywords…" style="min-width:220px" />
+  <div class="spacer"></div>
+  <button class="btn btn-outline btn-sm" id="clearFiltersBtn">Clear Filters</button>
+</div>
+
+<div id="alertBox"></div>
+<div class="loading-wrap hidden" id="loadingWrap"><div class="spinner"></div><div>Loading submissions…</div></div>
+
+<div class="history-grid" id="historyGrid"></div>
+
+<div class="empty-state hidden" id="emptyState">
+  <i class="fa-regular fa-folder-open"></i>
+  <h3>No submissions yet</h3>
+  <p>Run an analysis on the <a href="/analyze">Detector</a> page — it will appear here.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const $ = (s) => document.querySelector(s);
+    const grid = $('#historyGrid');
+    const empty = $('#emptyState');
+    const loading = $('#loadingWrap');
+    const alertBox = $('#alertBox');
+
+    async function load() {
+      const verdict = $('#filterVerdict').value;
+      const source = $('#filterSource').value;
+      const q = $('#searchInput').value.trim();
+      const params = new URLSearchParams();
+      if (verdict) params.set('verdict', verdict);
+      if (source) params.set('source', source);
+      if (q) params.set('q', q);
+
+      loading.classList.remove('hidden');
+      grid.innerHTML = '';
+      try {
+        const data = await API.getSubmissions('?' + params.toString());
+        loading.classList.add('hidden');
+
+        if (!data.items.length) {
+          empty.classList.remove('hidden');
+          grid.innerHTML = '';
+          return;
+        }
+        empty.classList.add('hidden');
+
+        data.items.forEach(s => {
+          const card = document.createElement('div');
+          card.className = 'hist-card';
+
+          const fakePct = Math.round((s.fake_probability || 0) * 100);
+          const badgeCls = s.verdict.toLowerCase();
+          const icon = s.verdict === 'FAKE'
+            ? '<i class="fa-solid fa-triangle-exclamation"></i>'
+            : s.verdict === 'REAL'
+            ? '<i class="fa-solid fa-circle-check"></i>'
+            : '<i class="fa-solid fa-circle-question"></i>';
+
+          card.innerHTML = `
+            <div class="hc-top">
+              <div class="hc-title">${escapeHtml(s.title)}</div>
+              <span class="verdict-badge ${badgeCls}" style="font-size:11px;padding:4px 9px">${icon} ${s.verdict}</span>
+            </div>
+            <div class="hc-meta">
+              <div><i class="fa-solid fa-calendar"></i>${s.created_at ? new Date(s.created_at).toLocaleString() : '—'}</div>
+              <div><i class="fa-solid fa-tag"></i>${s.source.toUpperCase()} · ${s.word_count} words</div>
+            </div>
+            <div class="conf-meter ${badgeCls}">
+              <div class="meter-track"><div class="meter-fill" style="width:${Math.round(s.confidence * 100)}%"></div></div>
+              <div class="meter-caption"><span>Fake ${fakePct}%</span><span>${Math.round(s.confidence * 100)}% conf.</span></div>
+            </div>
+            <div>
+              ${(s.keywords || []).slice(0, 4).map(k => `<span class="chip chip-navy">${escapeHtml(k)}</span>`).join('')}
+            </div>
+            <div class="hc-footer">
+              <span class="hc-conf">Credibility ${s.credibility}%</span>
+              <a class="btn btn-outline btn-sm" href="/results?id=${s.id}">View</a>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      } catch (err) {
+        loading.classList.add('hidden');
+        if (err.status === 401) {
+          alertBox.innerHTML = '<div class="alert alert-info">Please <a href="/login">sign in</a> to view your submission history.</div>';
+        } else {
+          alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '<', '>': '>', '"': '"', "'": '&#39;'
+      }[c]));
+    }
+
+    $('#filterVerdict').addEventListener('change', load);
+    $('#filterSource').addEventListener('change', load);
+    $('#searchInput').addEventListener('input', debounce(load, 350));
+    $('#clearFiltersBtn').addEventListener('click', () => {
+      $('#filterVerdict').value = '';
+      $('#filterSource').value = '';
+      $('#searchInput').value = '';
+      load();
+    });
+
+    function debounce(fn, ms) {
+      let t;
+      return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+    }
+
+    load();
+  });
+</script>
+{% endblock %}
+

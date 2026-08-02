@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Model Performance{% endblock %}
+{% block app_page %}performance{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / Performance</div>
+  <h1 class="page-title">Model Performance &amp; Transparency</h1>
+  <p class="page-desc">Live metrics from the trained model: accuracy, precision, recall, F1, confusion matrix, and model comparison.</p>
+</div>
+
+<div id="alertBox"></div>
+<div class="loading-wrap" id="loadingWrap"><div class="spinner"></div><div>Loading model metrics…</div></div>
+
+<div class="hidden" id="perfView">
+  <!-- 1. Key metrics -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">1</span> Key Metrics <span style="font-weight:400;font-size:13px;color:var(--gray-500)">(FAKE class)</span></div>
+    <div class="grid grid-4" id="metricCards"></div>
+  </div>
+
+  <!-- 2. Confusion matrix -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">2</span> Confusion Matrix</div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h3>Test Set Confusion Matrix</h3><span class="card-sub" id="cmSub"></span></div>
+        <div class="cm-grid" id="cmGrid"></div>
+        <div class="cm-legend">
+          <span><span class="verdict-badge real" style="font-size:11px;padding:3px 8px">True</span> correct</span>
+          <span><span class="verdict-badge fake" style="font-size:11px;padding:3px 8px">Error</span> misclassified</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Classification Report</h3></div>
+        <pre style="background:var(--gray-50);border:1px solid var(--gray-200);border-radius:8px;padding:14px;font-size:12px;overflow:auto;white-space:pre-wrap" id="classReport">—</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Model comparison -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">3</span> Model Comparison</div>
+    <div class="card">
+      <p style="font-size:13px;color:var(--gray-500);margin-bottom:12px">
+        Accuracy comparison across the models evaluated on the held-out test set.
+      </p>
+      <div class="chart-box"><canvas id="comparisonChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 4. Model details -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">4</span> Model Details</div>
+    <div class="card">
+      <div class="grid grid-2" style="gap:12px;font-size:14px">
+        <div><span class="stat-label">Architecture</span><div style="margin-top:4px" id="modelArch">—</div></div>
+        <div><span class="stat-label">Features</span><div style="margin-top:4px" id="modelFeatures">—</div></div>
+        <div><span class="stat-label">Training Samples</span><div style="margin-top:4px" id="modelSamples">—</div></div>
+        <div><span class="stat-label">Test Accuracy</span><div style="margin-top:4px" id="modelTestAcc">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const $ = (s) => document.querySelector(s);
+    const loading = $('#loadingWrap');
+    const view = $('#perfView');
+    const alertBox = $('#alertBox');
+
+    try {
+      const data = await API.performance();
+      const m = data.metrics || {};
+      const comp = data.model_comparison || {};
+
+      // 1. Metric cards
+      const cards = [
+        { label: 'Accuracy', value: m.accuracy ? (m.accuracy * 100).toFixed(1) + '%' : '—', sub: 'Held-out test set', cls: 'green' },
+        { label: 'Precision (Fake)', value: m.precision_fake ? (m.precision_fake * 100).toFixed(1) + '%' : '—', sub: 'Of predicted FAKE, how many true', cls: 'navy' },
+        { label: 'Recall (Fake)', value: m.recall_fake ? (m.recall_fake * 100).toFixed(1) + '%' : '—', sub: 'Of actual FAKE, how many caught', cls: 'amber' },
+        { label: 'F1-Score (Fake)', value: m.f1_fake ? (m.f1_fake * 100).toFixed(1) + '%' : '—', sub: 'Harmonic mean P & R', cls: 'red' },
+      ];
+      $('#metricCards').innerHTML = cards.map(c => `
+        <div class="card stat-card">
+          <div class="stat-icon ${c.cls}"><i class="fa-solid fa-chart-simple"></i></div>
+          <div class="stat-label">${c.label}</div>
+          <div class="stat-value">${c.value}</div>
+          <div class="stat-sub">${c.sub}</div>
+        </div>`).join('');
+
+      // 2. Confusion matrix
+      const cm = data.confusion_matrix;
+      if (cm && cm.length === 2) {
+        const [[tn, fp], [fn, tp]] = cm;
+        $('#cmGrid').innerHTML = `
+          <div class="cm-cell cm-tn"><div><div class="cm-label">True Negative</div>${tn}</div></div>
+          <div class="cm-cell cm-fp"><div><div class="cm-label">False Positive</div>${fp}</div></div>
+          <div class="cm-cell cm-fn"><div><div class="cm-label">False Negative</div>${fn}</div></div>
+          <div class="cm-cell cm-tp"><div><div class="cm-label">True Positive</div>${tp}</div></div>`;
+        $('#cmSub').textContent = `Real = TN+FP · Fake = FN+TP`;
+      } else {
+        $('#cmGrid').innerHTML = '<p style="color:var(--gray-500)">No confusion matrix available.</p>';
+      }
+      $('#classReport').textContent = data.classification_report || '—';
+
+      // 3. Model comparison chart
+      const names = Object.keys(comp);
+      const accs = names.map(n => (comp[n].accuracy || 0) * 100);
+      new Chart($('#comparisonChart'), {
+        type: 'bar',
+        data: {
+          labels: names,
+          datasets: [{
+            label: 'Accuracy (%)',
+            data: accs,
+            backgroundColor: names.map(n => n.includes('Ensemble') ? '#C0392B' : '#112542'),
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } },
+        },
+      });
+
+      // 4. Details
+      $('#modelArch').textContent = data.model || '—';
+      $('#modelFeatures').textContent = data.features || '—';
+      $('#modelSamples').textContent = data.samples || '—';
+      $('#modelTestAcc').textContent = data.test_accuracy ? (data.test_accuracy * 100).toFixed(1) + '%' : '—';
+
+      loading.classList.add('hidden');
+      view.classList.remove('hidden');
+    } catch (err) {
+      loading.classList.add('hidden');
+      if (err.status === 503) {
+        alertBox.innerHTML = '<div class="alert alert-error">Model metadata not found. Run <code>py backend/train_model.py</code> first.</div>';
+      } else {
+        alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+  });
+</script>
+{% endblock %}
+

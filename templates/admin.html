@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block app_page %}admin{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / Admin</div>
+  <h1 class="page-title">Admin Panel</h1>
+  <p class="page-desc">Manage flagged results, review user feedback, and trigger retraining. Admin access required.</p>
+</div>
+
+<div id="alertBox"></div>
+<div class="loading-wrap" id="loadingWrap"><div class="spinner"></div><div>Loading admin data…</div></div>
+
+<div class="hidden" id="adminView">
+  <!-- 1. Flagged results -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">1</span> Flagged Results / Feedback</div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>ID</th><th>Submission</th><th>Model Verdict</th><th>Incorrect?</th><th>Correct Verdict</th><th>Notes</th><th>Date</th></tr>
+          </thead>
+          <tbody id="flaggedBody"><tr><td colspan="7" style="color:var(--gray-500)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="form-actions" style="margin-top:16px">
+        <button class="btn btn-red btn-sm" id="retrainBtn"><i class="fa-solid fa-rotate"></i> Trigger Retraining</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Users -->
+  <div class="section-block">
+    <div class="section-title"><span class="sec-num">2</span> User Management</div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th class="num">Submissions</th><th>Joined</th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="6" style="color:var(--gray-500)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const $ = (s) => document.querySelector(s);
+    const loading = $('#loadingWrap');
+    const view = $('#adminView');
+    const alertBox = $('#alertBox');
+
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'<','>':'>','"':'"',"'":'&#39;' }[c])); }
+
+    try {
+      const [flagged, users] = await Promise.all([API.adminFlagged(), API.adminUsers()]);
+
+      const fb = flagged.items || [];
+      window.__flaggedCount = fb.length;
+      $('#flaggedBody').innerHTML = fb.length ? fb.map(f => `
+        <tr>
+          <td>${f.id}</td>
+          <td>${esc(f.title)}</td>
+          <td><span class="verdict-badge ${f.verdict.toLowerCase()}" style="font-size:11px;padding:3px 8px">${f.verdict}</span></td>
+          <td>${f.is_incorrect ? 'Yes' : 'No'}</td>
+          <td>${f.correct_verdict || '—'}</td>
+          <td>${esc(f.notes)}</td>
+          <td>${f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}</td>
+        </tr>`).join('') : '<tr><td colspan="7" style="color:var(--gray-500)">No flagged feedback yet.</td></tr>';
+
+      const us = users.items || [];
+      $('#usersBody').innerHTML = us.length ? us.map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td>${esc(u.full_name)}</td>
+          <td>${esc(u.email)}</td>
+          <td><span class="chip ${u.role === 'admin' ? 'chip-fake' : 'chip-navy'}">${u.role}</span></td>
+          <td class="num">${u.submissions}</td>
+          <td>${u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}</td>
+        </tr>`).join('') : '<tr><td colspan="6" style="color:var(--gray-500)">No users.</td></tr>';
+
+      loading.classList.add('hidden');
+      view.classList.remove('hidden');
+    } catch (err) {
+      loading.classList.add('hidden');
+      if (err.status === 403) {
+        alertBox.innerHTML = '<div class="alert alert-error">Admin access required. <a href="/login">Sign in</a> as an admin.</div>';
+      } else if (err.status === 401) {
+        alertBox.innerHTML = '<div class="alert alert-info">Please <a href="/login">sign in</a> as an administrator.</div>';
+      } else {
+        alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    $('#retrainBtn').addEventListener('click', async () => {
+      try {
+        await API.adminRetrainFlag({ flagged_count: (window.__flaggedCount || 0) });
+        TruthLens.showToast('Retraining queue triggered.', false);
+      } catch (err) {
+        TruthLens.showToast(err.message, true);
+      }
+    });
+  });
+</script>
+{% endblock %}
+

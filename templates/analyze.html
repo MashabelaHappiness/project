@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block title %}Detector{% endblock %}
+{% block app_page %}analyze{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / Detector</div>
+  <h1 class="page-title">Fake News Detector</h1>
+  <p class="page-desc">Paste article text or enter a URL, then run the trained NLP model. Results include a verdict, confidence score, and the key factors behind the decision.</p>
+</div>
+
+<!-- 1. Input -->
+<div class="section-block">
+  <div class="section-title"><span class="sec-num">1</span> Submission Source</div>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="text"><i class="fa-solid fa-paste"></i> Paste Text</button>
+      <button class="tab" data-tab="url"><i class="fa-solid fa-link"></i> Analyze URL</button>
+      <button class="tab" data-tab="csv"><i class="fa-solid fa-file-csv"></i> Batch CSV</button>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <!-- TEXT -->
+    <div class="tab-panel active" id="panel-text">
+      <div class="form-group">
+        <label class="form-label" for="titleInput">Title <span class="req">*</span></label>
+        <input class="form-control" type="text" id="titleInput" placeholder="Article headline or label" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="textInput">Article Text <span class="req">*</span></label>
+        <textarea class="form-control" id="textInput" placeholder="Paste the full article content here… (at least 20 characters)"></textarea>
+        <div class="form-hint"><span id="charCount">0</span> characters · <button type="button" class="btn-ghost-link" id="sampleFake">Load fake sample</button> · <button type="button" class="btn-ghost-link" id="sampleReal">Load real sample</button></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg" id="analyzeTextBtn"><i class="fa-solid fa-microscope"></i> Analyze</button>
+      </div>
+    </div>
+
+    <!-- URL -->
+    <div class="tab-panel" id="panel-url">
+      <div class="form-group">
+        <label class="form-label" for="urlInput">Article URL <span class="req">*</span></label>
+        <input class="form-control" type="url" id="urlInput" placeholder="https://example.com/news/article" />
+        <div class="form-hint">TruthLens will fetch the page, extract the article text, and run the model.</div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg" id="analyzeUrlBtn"><i class="fa-solid fa-cloud-arrow-down"></i> Analyze</button>
+      </div>
+    </div>
+
+    <!-- CSV -->
+    <div class="tab-panel" id="panel-csv">
+      <div class="form-group">
+        <label class="form-label">CSV File <span class="req">*</span></label>
+        <div class="file-drop" id="fileDrop">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+          <div class="fd-title">Click to choose a CSV</div>
+          <div>Expects a <code>text</code> (or <code>content</code>) column</div>
+          <div style="margin-top:8px;font-size:12px;color:var(--gray-500)">Selected: <span id="fileName">none</span></div>
+        </div>
+        <input type="file" id="csvInput" accept=".csv" style="display:none" />
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" id="analyzeCsvBtn"><i class="fa-solid fa-layer-group"></i> Analyze Batch</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Results -->
+<div class="section-block">
+  <div class="section-title"><span class="sec-num">2</span> Analysis Result</div>
+  <div class="card hidden" id="resultCard">
+    <div class="result-hero">
+      <div>
+        <div class="verdict-badge neutral" id="verdictBadge"><i class="fa-solid fa-circle-question"></i> Pending</div>
+        <div class="conf-meter" id="confMeter" style="min-width:260px">
+          <div class="meter-track"><div class="meter-fill" id="confFill" style="width:0%"></div></div>
+          <div class="meter-caption"><span>Real</span><span id="confLabel">0% confidence</span><span>Fake</span></div>
+        </div>
+      </div>
+      <div class="hero-metrics">
+        <div class="hero-metric"><div class="hm-value" id="resConfidence">—</div><div class="hm-label">Confidence</div></div>
+        <div class="hero-metric"><div class="hm-value" id="resCredibility">—</div><div class="hm-label">Credibility</div></div>
+        <div class="hero-metric"><div class="hm-value" id="resWords">—</div><div class="hm-label">Words</div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top:18px">
+      <div class="card" style="padding:14px">
+        <div class="stat-label">Sentiment</div>
+        <div style="font-weight:700;margin-top:4px" id="resSentiment">—</div>
+        <div class="stat-sub" style="font-size:12px" id="resSentimentConf">—</div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div class="stat-label">Clickbait Score</div>
+        <div style="font-weight:700;margin-top:4px" id="resClickbait">—</div>
+        <div class="stat-sub" style="font-size:12px" id="resClickbaitPhrases">—</div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div class="stat-label">Key Topics</div>
+        <div style="margin-top:6px" id="resKeywords">—</div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div class="stat-label">Model Status</div>
+        <div style="font-weight:700;margin-top:4px" id="resModel">—</div>
+        <div class="stat-sub" style="font-size:12px" id="resSubmissionId">—</div>
+      </div>
+    </div>
+
+    <!-- Explainability -->
+    <div class="explain-block">
+      <h3 style="font-size:15px;margin-bottom:12px">3. Why this verdict? <span style="font-weight:400;font-size:13px;color:var(--gray-500)">(terms with strongest model weights)</span></h3>
+      <div class="chip-group">
+        <span class="cg-label"><i class="fa-solid fa-arrow-up" style="color:var(--red)"></i> Push toward FAKE</span>
+        <div id="fakeWords" class="chip-list">—</div>
+      </div>
+      <div class="chip-group">
+        <span class="cg-label"><i class="fa-solid fa-arrow-down" style="color:var(--green)"></i> Push toward REAL</span>
+        <div id="realWords" class="chip-list">—</div>
+      </div>
+    </div>
+
+    <!-- Feedback loop -->
+    <div class="card" style="margin-top:18px;background:var(--gray-50)">
+      <h3 style="font-size:15px;margin-bottom:10px">4. Flag This Result</h3>
+      <p style="font-size:13px;color:var(--gray-500);margin-bottom:12px">
+        Think the model got it wrong? Report it — feedback feeds the retraining loop.
+      </p>
+      <div class="form-actions">
+        <button class="btn btn-outline btn-sm" id="flagWrongBtn"><i class="fa-solid fa-flag"></i> Report Incorrect</button>
+        <select id="correctVerdict" class="form-control" style="width:auto">
+          <option value="REAL">Correct verdict: REAL</option>
+          <option value="FAKE">Correct verdict: FAKE</option>
+          <option value="UNCERTAIN">Correct verdict: UNCERTAIN</option>
+        </select>
+        <button class="btn btn-red btn-sm" id="submitFeedbackBtn"><i class="fa-solid fa-paper-plane"></i> Submit Feedback</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch results -->
+  <div class="card hidden" id="batchCard">
+    <div class="card-head">
+      <h3>Batch Analysis Summary</h3>
+      <span id="batchSummary" class="card-sub"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>#</th><th>Title</th><th>Verdict</th><th class="num">Confidence</th><th class="num">Fake %</th></tr>
+        </thead>
+        <tbody id="batchBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="loading-wrap hidden" id="loadingWrap">
+    <div class="spinner"></div>
+    <div>Running the NLP model…</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const $ = (s) => document.querySelector(s);
+    const alertBox = $('#alertBox');
+    const loading = $('#loadingWrap');
+    const resultCard = $('#resultCard');
+    const batchCard = $('#batchCard');
+
+    function showAlert(msg, type = 'error') {
+      alertBox.innerHTML = `<div class="alert alert-${type}"><i class="fa-solid fa-circle-${type === 'success' ? 'check' : 'exclamation'}"></i>${msg}</div>`;
+    }
+    function clearAlert() { alertBox.innerHTML = ''; }
+    function setLoading(on) {
+      loading.classList.toggle('hidden', !on);
+      resultCard.classList.add('hidden');
+      batchCard.classList.add('hidden');
+      ['analyzeTextBtn', 'analyzeUrlBtn', 'analyzeCsvBtn'].forEach(id => { $(`#${id}`).disabled = on; });
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        $('#panel-' + tab.dataset.tab).classList.add('active');
+        clearAlert();
+      });
+    });
+
+    // Char count
+    $('#textInput').addEventListener('input', () => {
+      $('#charCount').textContent = $('#textInput').value.length;
+    });
+
+    // Samples
+    const FAKE = "BREAKING: Scientists have CONFIRMED that a secret miracle cure for all diseases exists and the government is hiding it! Anonymous experts claim big pharma is suppressing this incredible discovery to protect their profits. You won't believe what they found! Share this before they delete it!";
+    const REAL = "Scientists at the University of Cambridge published a peer-reviewed study in Nature examining the long-term effects of dietary habits on cardiovascular health. The research tracked more than ten thousand participants over twelve years and found a correlation between balanced nutrition and reduced risk of heart disease. The authors emphasized that their findings are observational rather than causal.";
+    $('#sampleFake').addEventListener('click', () => {
+      $('#textInput').value = FAKE;
+      $('#titleInput').value = 'Sample: Suspicious miracle-cure story';
+      $('#charCount').textContent = FAKE.length;
+    });
+    $('#sampleReal').addEventListener('click', () => {
+      $('#textInput').value = REAL;
+      $('#titleInput').value = 'Sample: Cambridge diet study';
+      $('#charCount').textContent = REAL.length;
+    });
+
+    // File drop
+    const fileDrop = $('#fileDrop');
+    const csvInput = $('#csvInput');
+    fileDrop.addEventListener('click', () => csvInput.click());
+    csvInput.addEventListener('change', () => {
+      $('#fileName').textContent = csvInput.files[0] ? csvInput.files[0].name : 'none';
+    });
+
+    // Render result
+    function renderResult(data) {
+      resultCard.classList.remove('hidden');
+      const badge = $('#verdictBadge');
+      badge.className = 'verdict-badge ' + (data.verdict || 'uncertain').toLowerCase();
+      badge.innerHTML = data.verdict === 'FAKE'
+        ? '<i class="fa-solid fa-triangle-exclamation"></i> FAKE'
+        : data.verdict === 'REAL'
+        ? '<i class="fa-solid fa-circle-check"></i> REAL'
+        : '<i class="fa-solid fa-circle-question"></i> UNCERTAIN';
+
+      const fakePct = Math.round((data.fake_probability || 0) * 100);
+      const realPct = 100 - fakePct;
+      const confMeter = $('#confMeter');
+      confMeter.className = 'conf-meter ' + (data.verdict || 'uncertain').toLowerCase();
+      $('#confFill').style.width = (data.confidence || 0) * 100 + '%';
+      $('#confLabel').textContent = Math.round((data.confidence || 0) * 100) + '% confidence';
+      $('#resConfidence').textContent = Math.round((data.confidence || 0) * 100) + '%';
+      $('#resCredibility').textContent = (data.credibility || 0) + '%';
+      $('#resWords').textContent = data.word_count || 0;
+      $('#resSentiment').textContent = (data.sentiment && data.sentiment.label) || '—';
+      $('#resSentimentConf').textContent = data.sentiment ? Math.round(data.sentiment.confidence * 100) + '% confidence' : '—';
+      $('#resClickbait').textContent = Math.round((data.clickbait_score || 0) * 100) + '%';
+      $('#resClickbaitPhrases').textContent = (data.clickbait_phrases && data.clickbait_phrases.length)
+        ? data.clickbait_phrases.join(', ') : 'None detected';
+      $('#resKeywords').innerHTML = (data.keywords || []).map(k =>
+        `<span class="chip chip-navy">${k}</span>`).join('') || '—';
+      $('#resModel').textContent = data.model_loaded ? 'Trained model active' : 'Heuristic fallback';
+      $('#resSubmissionId').textContent = data.submission_id ? `Saved #${data.submission_id}` : 'Not saved (sign in)';
+
+      // Explainability
+      const expl = data.explainability || {};
+      $('#fakeWords').innerHTML = (expl.fake_words || []).map(w =>
+        `<span class="chip chip-fake">${w}</span>`).join('') || '—';
+      $('#realWords').innerHTML = (expl.real_words || []).map(w =>
+        `<span class="chip chip-real">${w}</span>`).join('') || '—';
+
+      // Feedback block
+      $('#flagWrongBtn').disabled = !data.submission_id;
+      $('#submitFeedbackBtn').disabled = !data.submission_id;
+      window.__currentSubmissionId = data.submission_id || null;
+    }
+
+    // Analyze text
+    $('#analyzeTextBtn').addEventListener('click', async () => {
+      const text = $('#textInput').value.trim();
+      if (text.length < 20) { showAlert('Please enter at least 20 characters of article text.'); return; }
+      clearAlert();
+      setLoading(true);
+      try {
+        const data = await API.detectText({ text, title: $('#titleInput').value.trim() || 'Untitled' });
+        renderResult(data);
+      } catch (err) {
+        showAlert(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Analyze URL
+    $('#analyzeUrlBtn').addEventListener('click', async () => {
+      const url = $('#urlInput').value.trim();
+      if (!/^https?:\/\/.+\..+/.test(url)) { showAlert('Enter a valid URL starting with http(s)://'); return; }
+      clearAlert();
+      setLoading(true);
+      try {
+        const data = await API.detectUrl({ url });
+        renderResult(data);
+      } catch (err) {
+        showAlert(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Analyze CSV
+    $('#analyzeCsvBtn').addEventListener('click', async () => {
+      const file = csvInput.files[0];
+      if (!file) { showAlert('Please choose a CSV file.'); return; }
+      clearAlert();
+      setLoading(true);
+      try {
+        const data = await API.detectBatch(file);
+        renderBatch(data);
+      } catch (err) {
+        showAlert(err.message);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    function renderBatch(data) {
+      batchCard.classList.remove('hidden');
+      $('#batchSummary').textContent = `${data.total} analyzed · ${data.fake_count} fake · ${data.real_count} real`;
+      const body = $('#batchBody');
+      body.innerHTML = '';
+      data.results.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td>Batch #${i + 1}</td>
+          <td><span class="verdict-badge ${r.verdict.toLowerCase()}" style="font-size:12px;padding:4px 10px">${r.verdict}</span></td>
+          <td class="num">${Math.round(r.confidence * 100)}%</td>
+          <td class="num">${Math.round(r.fake_probability * 100)}%</td>`;
+        body.appendChild(tr);
+      });
+    }
+
+    // Feedback
+    $('#flagWrongBtn').addEventListener('click', () => {
+      showAlert('Marking as incorrect — set the correct verdict and submit.', 'info');
+    });
+    $('#submitFeedbackBtn').addEventListener('click', async () => {
+      const id = window.__currentSubmissionId;
+      if (!id) { showAlert('Sign in and re-run the analysis to submit feedback.'); return; }
+      try {
+        await API.submitFeedback({
+          submission_id: id,
+          is_incorrect: true,
+          correct_verdict: $('#correctVerdict').value,
+          notes: 'User flagged result as incorrect.',
+        });
+        showAlert('Feedback recorded. Thank you!', 'success');
+      } catch (err) {
+        showAlert(err.message);
+      }
+    });
+  });
+</script>
+{% endblock %}
+

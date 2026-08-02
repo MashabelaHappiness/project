@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}TruthLens{% endblock %} · Fake News Detection System</title>
+  <meta name="description" content="TruthLens — an NLP-powered fake news detection system for verifying the credibility of online articles." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block layout %}
+  <div class="app-shell">
+    <!-- ======================= SIDEBAR ======================= -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo"><i class="fa-solid fa-shield-halved"></i></div>
+        <div>
+          <div class="brand-name">TruthLens</div>
+          <div class="brand-sub">Fake News Detection</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Workspace</div>
+        <a href="/" class="nav-item" data-nav="home"><i class="fa-solid fa-house"></i><span class="nav-text">Home</span></a>
+        <a href="/analyze" class="nav-item" data-nav="analyze"><i class="fa-solid fa-microscope"></i><span class="nav-text">Detector</span></a>
+        <a href="/history" class="nav-item" data-nav="history"><i class="fa-solid fa-clock-rotate-left"></i><span class="nav-text">History</span></a>
+
+        <div class="nav-label">Intelligence</div>
+        <a href="/insights" class="nav-item" data-nav="insights"><i class="fa-solid fa-chart-pie"></i><span class="nav-text">Insights</span></a>
+        <a href="/performance" class="nav-item" data-nav="performance"><i class="fa-solid fa-chart-line"></i><span class="nav-text">Model Performance</span></a>
+
+        <div class="nav-label">Platform</div>
+        <a href="/methodology" class="nav-item" data-nav="methodology"><i class="fa-solid fa-book-open"></i><span class="nav-text">About</span></a>
+        <a href="/admin" class="nav-item admin-only" data-nav="admin" id="adminLink"><i class="fa-solid fa-user-shield"></i><span class="nav-text">Admin Panel</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="version">v2.0 · Capstone</span>
+        <span>NLP · TF-IDF · Ensemble</span>
+      </div>
+    </aside>
+
+    <!-- ======================= MAIN ======================= -->
+    <div class="main">
+      <header class="topbar">
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar"><i class="fa-solid fa-bars"></i></button>
+        <div class="topbar-title">{% block topbar_title %}TruthLens{% endblock %}</div>
+
+        <div class="topbar-actions">
+          <button class="btn-icon" id="notifBtn" aria-label="Notifications" title="Notifications">
+            <i class="fa-regular fa-bell"></i>
+            <span class="badge-dot" id="notifDot" style="display:none"></span>
+          </button>
+
+          <div class="user-menu">
+            <button class="user-btn" id="userBtn">
+              <span class="user-avatar" id="userAvatar">G</span>
+              <span class="user-name" id="userName">Guest</span>
+              <i class="fa-solid fa-chevron-down caret"></i>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div class="ud-head">
+                <div class="ud-name" id="udName">Guest</div>
+                <div class="ud-email" id="udEmail">Not signed in</div>
+              </div>
+              <a href="/history"><i class="fa-solid fa-clock-rotate-left"></i> My Submissions</a>
+              <a href="/" id="udLoginLink"><i class="fa-solid fa-right-to-bracket"></i> Sign In</a>
+              <a href="/signup" id="udSignupLink"><i class="fa-solid fa-user-plus"></i> Create Account</a>
+              <button id="udLogout" style="display:none"><i class="fa-solid fa-power-off"></i> Sign Out</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">
+        <span>TruthLens v2.0 — NCOS736 Capstone · Sol Plaatje University</span>
+        <span>For educational use · Not a certified fact-checking service</span>
+      </footer>
+    </div>
+  </div>
+  {% endblock %}
+
+  <div id="toast"></div>
+
+  <script>
+    window.APP_PAGE = "{% block app_page %}home{% endblock %}";
+  </script>
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

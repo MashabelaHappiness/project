@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+{% block app_page %}history{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / Results</div>
+  <h1 class="page-title">Analysis Result</h1>
+  <p class="page-desc">Detailed breakdown of a previously saved submission.</p>
+</div>
+
+<div id="alertBox"></div>
+<div class="loading-wrap" id="loadingWrap"><div class="spinner"></div><div>Loading result…</div></div>
+
+<div class="hidden" id="resultView">
+  <div class="card">
+    <div class="result-hero">
+      <div>
+        <div class="verdict-badge neutral" id="vBadge">—</div>
+        <div class="conf-meter" id="confMeter" style="min-width:260px">
+          <div class="meter-track"><div class="meter-fill" id="confFill" style="width:0%"></div></div>
+          <div class="meter-caption"><span>Real</span><span id="confLabel"></span><span>Fake</span></div>
+        </div>
+      </div>
+      <div class="hero-metrics">
+        <div class="hero-metric"><div class="hm-value" id="vConfidence">—</div><div class="hm-label">Confidence</div></div>
+        <div class="hero-metric"><div class="hm-value" id="vCredibility">—</div><div class="hm-label">Credibility</div></div>
+        <div class="hero-metric"><div class="hm-value" id="vWords">—</div><div class="hm-label">Words</div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-top:18px">
+      <div class="card" style="padding:16px">
+        <h3 style="font-size:15px;margin-bottom:8px">Submission</h3>
+        <p style="font-size:14px"><strong id="vTitle">—</strong></p>
+        <p style="font-size:13px;color:var(--gray-500);margin-top:6px">Source: <span id="vSource">—</span> · Submitted <span id="vDate">—</span></p>
+        <p style="font-size:13px;color:var(--gray-700);margin-top:10px;line-height:1.6" id="vPreview">—</p>
+      </div>
+      <div class="card" style="padding:16px">
+        <h3 style="font-size:15px;margin-bottom:8px">NLP Insights</h3>
+        <div style="display:grid;gap:8px;font-size:14px">
+          <div><span class="stat-label">Sentiment</span> <strong id="vSentiment">—</strong></div>
+          <div><span class="stat-label">Clickbait Score</span> <strong id="vClickbait">—</strong></div>
+          <div><span class="stat-label">Key Topics</span><div style="margin-top:6px" id="vKeywords">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="explain-block">
+      <h3 style="font-size:15px;margin-bottom:12px">Explainability</h3>
+      <div class="chip-group">
+        <span class="cg-label"><i class="fa-solid fa-arrow-up" style="color:var(--red)"></i> Push toward FAKE</span>
+        <div id="vFakeWords">—</div>
+      </div>
+      <div class="chip-group">
+        <span class="cg-label"><i class="fa-solid fa-arrow-down" style="color:var(--green)"></i> Push toward REAL</span>
+        <div id="vRealWords">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:18px">
+    <a href="/history" class="btn btn-outline"><i class="fa-solid fa-arrow-left"></i> Back to History</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const $ = (s) => document.querySelector(s);
+    const alertBox = $('#alertBox');
+    const loading = $('#loadingWrap');
+    const view = $('#resultView');
+
+    // Read submission id from query string ?id=3
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+
+    if (!id) {
+      loading.classList.add('hidden');
+      alertBox.innerHTML = '<div class="alert alert-error">No submission specified. <a href="/history">Go to History</a></div>';
+      return;
+    }
+
+    try {
+      const data = await API.getSubmission(id);
+      const s = data.submission;
+
+      $('#vBadge').className = 'verdict-badge ' + s.verdict.toLowerCase();
+      $('#vBadge').innerHTML = s.verdict === 'FAKE'
+        ? '<i class="fa-solid fa-triangle-exclamation"></i> FAKE'
+        : s.verdict === 'REAL'
+        ? '<i class="fa-solid fa-circle-check"></i> REAL'
+        : '<i class="fa-solid fa-circle-question"></i> UNCERTAIN';
+
+      $('#confMeter').className = 'conf-meter ' + s.verdict.toLowerCase();
+      $('#confFill').style.width = Math.round(s.confidence * 100) + '%';
+      $('#confLabel').textContent = Math.round(s.confidence * 100) + '% confidence';
+      $('#vConfidence').textContent = Math.round(s.confidence * 100) + '%';
+      $('#vCredibility').textContent = s.credibility + '%';
+      $('#vWords').textContent = s.word_count;
+      $('#vTitle').textContent = s.title;
+      $('#vSource').textContent = s.source;
+      $('#vDate').textContent = s.created_at ? new Date(s.created_at).toLocaleString() : '—';
+      $('#vPreview').textContent = (s.content_preview || '') + '…';
+      $('#vSentiment').textContent = s.sentiment.label;
+      $('#vClickbait').textContent = Math.round(s.clickbait_score * 100) + '%';
+      $('#vKeywords').innerHTML = (s.keywords || []).map(k => `<span class="chip chip-navy">${k}</span>`).join('') || '—';
+
+      const expl = s.explainability || {};
+      $('#vFakeWords').innerHTML = (expl.fake_words || []).map(w => `<span class="chip chip-fake">${w}</span>`).join('') || '—';
+      $('#vRealWords').innerHTML = (expl.real_words || []).map(w => `<span class="chip chip-real">${w}</span>`).join('') || '—';
+
+      loading.classList.add('hidden');
+      view.classList.remove('hidden');
+    } catch (err) {
+      loading.classList.add('hidden');
+      alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+    }
+  });
+</script>
+{% endblock %}
+

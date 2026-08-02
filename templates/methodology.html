@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+{% block app_page %}methodology{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="breadcrumb">TruthLens / About</div>
+  <h1 class="page-title">About &amp; Methodology</h1>
+  <p class="page-desc">Project context, research foundations, CRISP-DM process, dataset details, and team information.</p>
+</div>
+
+<!-- Project context -->
+<div class="section-block">
+  <div class="section-title">Project Context</div>
+  <div class="card">
+    <p style="color:var(--gray-700);line-height:1.7;margin-bottom:12px">
+      <strong>TruthLens</strong> is a fake news detection system developed as the capstone project for
+      <strong>NCOS736 — Advanced Data Analytics</strong> at <strong>Sol Plaatje University</strong> (STICS programme).
+      It applies natural language processing and machine learning to help users assess the credibility of online news
+      articles before sharing them.
+    </p>
+    <p style="color:var(--gray-700);line-height:1.7">
+      The system follows the <strong>CRISP-DM</strong> methodology and is designed as an educational demonstration —
+      not a certified fact-checking service. Predictions should be treated as a first-pass signal, always verified
+      against trusted primary sources.
+    </p>
+  </div>
+</div>
+
+<!-- CRISP-DM -->
+<div class="section-block">
+  <div class="section-title">Methodology: CRISP-DM</div>
+  <div class="card">
+    <div class="crisp-step">
+      <div class="cs-num">1</div>
+      <div>
+        <div class="cs-title">Business Understanding</div>
+        <div class="cs-body">Misinformation spreads quickly online. The goal is to give readers and analysts a fast, transparent credibility check before content is shared.</div>
+      </div>
+    </div>
+    <div class="crisp-step">
+      <div class="cs-num">2</div>
+      <div>
+        <div class="cs-title">Data Understanding</div>
+        <div class="cs-body">A public dataset of 6,000+ labeled articles (half real, half fake) is explored to understand vocabulary, length, and class balance.</div>
+      </div>
+    </div>
+    <div class="crisp-step">
+      <div class="cs-num">3</div>
+      <div>
+        <div class="cs-title">Data Preparation</div>
+        <div class="cs-body">Text is cleaned, tokenized, and vectorized using TF-IDF word and character n-grams — the numeric representation the model learns from.</div>
+      </div>
+    </div>
+    <div class="crisp-step">
+      <div class="cs-num">4</div>
+      <div>
+        <div class="cs-title">Modeling</div>
+        <div class="cs-body">Several classifiers are trained and compared: Logistic Regression, Multinomial Naive Bayes, and SGD — combined in a soft-voting ensemble. The best performer is deployed.</div>
+      </div>
+    </div>
+    <div class="crisp-step">
+      <div class="cs-num">5</div>
+      <div>
+        <div class="cs-title">Evaluation</div>
+        <div class="cs-body">Models are measured on a held-out test set with accuracy, precision, recall, and F1 — with the confusion matrix on the Insights and Performance pages.</div>
+      </div>
+    </div>
+    <div class="crisp-step">
+      <div class="cs-num">6</div>
+      <div>
+        <div class="cs-title">Deployment</div>
+        <div class="cs-body">The best pipeline is served through a REST API with a web application, persistent database, and a user feedback loop for future retraining.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Literature review -->
+<div class="section-block">
+  <div class="section-title">Literature Review</div>
+  <div class="card">
+    <p style="color:var(--gray-700);font-size:14px;line-height:1.7;margin-bottom:14px">
+      Fake news detection is a well-studied NLP problem. Key findings from the literature that informed this project:
+    </p>
+    <ul class="lit-list">
+      <li>
+        <strong>Content-based features dominate.</strong>
+        TF-IDF and n-gram representations remain strong baselines for text classification tasks
+        (Zhang et al., 2018; Pérez-Rosas et al., 2018), especially when labeled training data is available.
+      </li>
+      <li>
+        <strong>Ensemble methods improve robustness.</strong>
+        Combining multiple linear classifiers via soft voting reduces variance and improves generalisation
+        on imbalanced or noisy news corpora (Shu et al., 2017).
+      </li>
+      <li>
+        <strong>Explainability matters for trust.</strong>
+        Users are more likely to act on a credibility score when they can see which terms influenced the verdict
+        (Ribeiro et al., 2016 — LIME-inspired coefficient analysis used in TruthLens).
+      </li>
+      <li>
+        <strong>Fake news has stylistic signatures.</strong>
+        Sensational language, clickbait phrasing, and shorter article length are consistent markers
+        across multiple datasets (Horne &amp; Adali, 2017; Gravanis et al., 2019).
+      </li>
+    </ul>
+    <p style="margin-top:14px;font-size:13px;color:var(--gray-500)">
+      Full references available in the project report. Dataset: Fake and Real News (Kaggle, 2017).
+    </p>
+  </div>
+</div>
+
+<!-- Dataset -->
+<div class="section-block">
+  <div class="section-title">Dataset</div>
+  <div class="grid grid-3">
+    <div class="card stat-card">
+      <div class="stat-icon navy"><i class="fa-solid fa-database"></i></div>
+      <div class="stat-label">Articles</div>
+      <div class="stat-value">6,335</div>
+      <div class="stat-sub">Labeled fake &amp; real</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon red"><i class="fa-solid fa-scale-balanced"></i></div>
+      <div class="stat-label">Balanced</div>
+      <div class="stat-value">~50/50</div>
+      <div class="stat-sub">Fake vs real split</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon green"><i class="fa-solid fa-tags"></i></div>
+      <div class="stat-label">Split</div>
+      <div class="stat-value">80/20</div>
+      <div class="stat-sub">Train · test (stratified)</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <p style="color:var(--gray-700);font-size:14px;line-height:1.7">
+      The training data comes from the public <em>"Fake and Real News Dataset"</em> on Kaggle — 6,335 articles
+      collected from legitimate news outlets and known fake-news sources. Articles are split 80/20 stratified into
+      training and test sets so reported metrics reflect performance on unseen content.
+    </p>
+  </div>
+</div>
+
+<!-- Model architecture -->
+<div class="section-block">
+  <div class="section-title">Model Architecture</div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Layer</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Input</td><td>Raw article text (min. 20 characters)</td></tr>
+          <tr><td>Word Features</td><td>TF-IDF, 1–2 word n-grams, max 30,000 features</td></tr>
+          <tr><td>Character Features</td><td>TF-IDF, 3–5 character n-grams (captures spelling/style)</td></tr>
+          <tr><td>Classifiers</td><td>Logistic Regression · Multinomial Naive Bayes · SGD</td></tr>
+          <tr><td>Combination</td><td>Soft voting (probability averaging)</td></tr>
+          <tr><td>Output</td><td>Fake probability → REAL / FAKE / UNCERTAIN verdict + confidence</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Team -->
+<div class="section-block">
+  <div class="section-title">Team &amp; Course</div>
+  <div class="grid grid-2">
+    <div class="card">
+      <h3 style="margin-bottom:10px"><i class="fa-solid fa-graduation-cap" style="color:var(--navy-600)"></i> Course</h3>
+      <p style="color:var(--gray-700);font-size:14px;line-height:1.7">
+        <strong>NCOS736 — Advanced Data Analytics</strong><br />
+        School of Technology, Innovation and Computer Sciences (STICS)<br />
+        Sol Plaatje University · Kimberley, South Africa<br />
+        Academic Year 2025/2026
+      </p>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px"><i class="fa-solid fa-users" style="color:var(--navy-600)"></i> Project Team</h3>
+      <p style="color:var(--gray-700);font-size:14px;line-height:1.7">
+        Developed as a group capstone project under the NCOS736 programme.
+        Update this section with your team member names and student numbers.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Disclaimer -->
+<div class="section-block">
+  <div class="section-title">Disclaimer</div>
+  <div class="card" style="border-left:4px solid var(--amber)">
+    <p style="color:var(--gray-700);font-size:14px;line-height:1.7">
+      TruthLens is an <strong>educational demonstration</strong>, not a certified fact-checking service.
+      Model predictions should be treated as a <em>first-pass signal</em> — always verify critical information
+      against multiple trusted, primary sources before drawing conclusions.
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+{% block body_class %}landing-page-body{% endblock %}
+
+{% block content %}
+<div class="landing-page">
+  <div class="landing-page-backdrop"></div>
+  <div class="landing-page-overlay"></div>
+  <div class="landing-page-grid"></div>
+
+  <header class="landing-nav">
+    <a href="/" class="landing-nav-logo">Fake News Detector</a>
+    <nav class="landing-nav-links">
+      <a href="/">Home</a>
+      <a href="/detector">Detector</a>
+      <a href="/insights">Insights</a>
+      <a href="/methodology">About</a>
+    </nav>
+  </header>
+
+  <section class="landing-hero">
+    <div class="landing-hero-inner">
+      <div class="landing-eyebrow">AI-powered misinformation screening for media, researchers, and curious readers</div>
+      <h1 class="landing-title">Fake News Detector</h1>
+      <p class="landing-tagline">Detect misinformation using AI-powered analysis.</p>
+      <p class="landing-desc">Paste article text, headline, or a news URL and receive a transparent credibility verdict with confidence scoring, explainability signals, and a smart alert for suspicious content.</p>
+
+      <div class="landing-actions">
+        <a href="/detector" class="btn btn-primary btn-lg landing-cta-btn"><i class="fa-solid fa-microscope"></i> Try the Detector</a>
+        <a href="/methodology" class="btn btn-outline btn-lg landing-secondary-btn">See how it works</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+
